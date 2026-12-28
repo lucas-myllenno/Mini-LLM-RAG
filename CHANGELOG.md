@@ -4,6 +4,14 @@ As versões deste projeto contam a evolução de um RAG didático, etapa
 por etapa. Cada uma é uma tag do Git — para ver o código como ele era
 naquela etapa: `git checkout v1.0.0` (volte com `git checkout main`).
 
+## v3.1.0 — Documentação completa
+
+- Docstrings em todos os métodos e classes, com parâmetros, retorno
+  e exceções descritos em português
+- README com a saída real do teste com Ollama (incluindo um tropeço
+  do modelo pequeno e a lição dele), estrutura do repositório e como
+  navegar pelas versões com `git checkout`
+
 ## v3.0.0 — Geração com LLM real
 
 - `rag_llm.py`: a resposta extrativa sai de cena; o prompt com o

@@ -16,7 +16,6 @@ ingredientes de qualquer LLM:
 3. Geração      -> amostrar a próxima palavra, uma de cada vez
 """
 
-import math
 import random
 import re
 from collections import Counter, defaultdict
@@ -28,13 +27,35 @@ def tokenizar(texto: str) -> list[str]:
 
 
 class MiniLLM:
+    """
+    Modelo de linguagem de bigramas: prevê a próxima palavra olhando
+    apenas a palavra atual.
+
+    É a versão mínima da ideia por trás de um LLM. Um Transformer real
+    olha milhares de tokens de contexto e aprende padrões muito mais
+    ricos, mas o ciclo treinar -> probabilidades -> amostrar é o mesmo.
+
+    Atributos:
+        contagens: contagens[atual][próxima] = nº de vezes que o par
+            apareceu no corpus de treino.
+        vocabulario: conjunto de todos os tokens já vistos.
+    """
+
     def __init__(self):
+        """Cria um modelo vazio; chame treinar() antes de gerar texto."""
         # contagens[palavra_atual][próxima_palavra] = quantas vezes vimos o par
         self.contagens: dict[str, Counter] = defaultdict(Counter)
         self.vocabulario: set[str] = set()
 
     # ---------- 2. Treinamento ----------
     def treinar(self, corpus: str) -> None:
+        """
+        Aprende com um texto contando os pares de palavras vizinhas.
+
+        Args:
+            corpus: texto de treino. Quanto maior e mais variado, mais
+                "fluente" (dentro do possível) fica a geração.
+        """
         tokens = tokenizar(corpus)
         self.vocabulario.update(tokens)
         for atual, proxima in zip(tokens, tokens[1:]):
@@ -63,6 +84,23 @@ class MiniLLM:
     # ---------- 3. Geração ----------
     def gerar(self, inicio: str, max_palavras: int = 30,
               temperatura: float = 0.8, seed: int | None = 42) -> str:
+        """
+        Gera texto palavra por palavra, amostrando das probabilidades.
+
+        Args:
+            inicio: começo do texto (o "prompt"). Se vazio, começa de
+                uma palavra aleatória do vocabulário.
+            max_palavras: limite de palavras geradas; para antes se
+                sortear uma pontuação final (. ! ?).
+            temperatura: < 1 deixa a escolha mais previsível;
+                > 1, mais aleatória. É o mesmo parâmetro das APIs de LLM.
+            seed: semente do sorteio, para resultados reproduzíveis.
+                Use None para variar a cada chamada.
+
+        Returns:
+            O texto gerado, incluindo o início, com a primeira letra
+            maiúscula.
+        """
         rng = random.Random(seed)
         tokens = tokenizar(inicio)
         if not tokens:

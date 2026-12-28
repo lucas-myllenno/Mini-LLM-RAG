@@ -32,6 +32,13 @@ STOPWORDS = {
 
 
 def tokenizar_conteudo(texto: str) -> list[str]:
+    """
+    Tokeniza removendo stopwords e pontuação.
+
+    Para busca, palavras como "de", "o" e "qual" aparecem em todo
+    documento e só atrapalham: elas fariam qualquer pergunta "combinar"
+    com qualquer texto. Ficamos só com as palavras de conteúdo.
+    """
     return [t for t in tokenizar(texto) if t not in STOPWORDS and t not in ".!?"]
 
 
@@ -54,6 +61,13 @@ class IndiceTFIDF:
     """
 
     def __init__(self, chunks: list[str]):
+        """
+        Indexa os chunks: calcula o IDF de cada palavra e o vetor
+        TF-IDF de cada chunk.
+
+        Args:
+            chunks: pedaços de texto a indexar (veja dividir_em_chunks).
+        """
         self.chunks = chunks
         documentos = [Counter(tokenizar_conteudo(c)) for c in chunks]
 
@@ -67,6 +81,12 @@ class IndiceTFIDF:
         self.vetores = [self._vetorizar(doc) for doc in documentos]
 
     def _vetorizar(self, contagens: Counter) -> dict[str, float]:
+        """
+        Converte contagens de palavras num vetor TF-IDF esparso.
+
+        TF (frequência no texto) x IDF (raridade no conjunto): palavras
+        frequentes aqui, mas raras nos outros chunks, ganham peso alto.
+        """
         total = sum(contagens.values()) or 1
         return {
             palavra: (qtd / total) * self.idf.get(palavra, 1.0)
@@ -75,9 +95,21 @@ class IndiceTFIDF:
 
     # ---------- 3. Busca (similaridade de cosseno) ----------
     def buscar(self, pergunta: str, top_k: int = 2) -> list[tuple[float, str]]:
+        """
+        Recupera os chunks mais parecidos com a pergunta.
+
+        Args:
+            pergunta: texto da pergunta, em linguagem natural.
+            top_k: quantos chunks devolver, do mais ao menos relevante.
+
+        Returns:
+            Lista de (score, chunk), com score de cosseno entre 0 e 1.
+            Score 0 significa: nenhuma palavra em comum.
+        """
         vetor_pergunta = self._vetorizar(Counter(tokenizar_conteudo(pergunta)))
 
         def cosseno(a: dict, b: dict) -> float:
+            """Similaridade de cosseno entre dois vetores esparsos (0 a 1)."""
             comuns = set(a) & set(b)
             produto = sum(a[p] * b[p] for p in comuns)
             norma_a = math.sqrt(sum(v * v for v in a.values()))
@@ -120,11 +152,38 @@ def responder_extrativo(pergunta: str, trechos: list[str]) -> str:
 
 
 class RAGSimples:
+    """
+    RAG didático com TF-IDF: busca os trechos relevantes e responde
+    de forma extrativa (veja responder_extrativo).
+
+    Uso:
+        rag = RAGSimples(["documento 1...", "documento 2..."])
+        print(rag.perguntar("o que dizem os documentos sobre X?"))
+    """
+
     def __init__(self, documentos: list[str]):
+        """
+        Args:
+            documentos: textos completos; são divididos em chunks e
+                indexados na construção do objeto.
+        """
         chunks = [c for doc in documentos for c in dividir_em_chunks(doc)]
         self.indice = IndiceTFIDF(chunks)
 
     def perguntar(self, pergunta: str, top_k: int = 2, mostrar_prompt: bool = False) -> str:
+        """
+        Responde a uma pergunta usando só os documentos indexados.
+
+        Args:
+            pergunta: a pergunta, em linguagem natural.
+            top_k: quantos trechos recuperar como contexto.
+            mostrar_prompt: se True, imprime o prompt que seria enviado
+                a um LLM de verdade (ótimo para estudar o pipeline).
+
+        Returns:
+            A frase mais relevante dos documentos, ou um aviso de que
+            nada relevante foi encontrado.
+        """
         resultados = self.indice.buscar(pergunta, top_k)
         trechos = [chunk for score, chunk in resultados if score > 0]
         if mostrar_prompt:

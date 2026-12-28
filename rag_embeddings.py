@@ -40,15 +40,41 @@ class IndiceEmbeddings:
     """Mesma interface do IndiceTFIDF do rag.py: buscar(pergunta, top_k)."""
 
     def __init__(self, chunks: list[str], modelo: TextEmbedding | None = None):
+        """
+        Gera o embedding de cada chunk e guarda os vetores normalizados.
+
+        Args:
+            chunks: pedaços de texto a indexar.
+            modelo: modelo de embeddings já carregado; se None, carrega
+                o MODELO padrão (na 1ª vez, baixa ~120 MB e cacheia).
+                Reaproveitar um modelo evita recarregá-lo à toa.
+        """
         self.chunks = chunks
         self.modelo = modelo or TextEmbedding(model_name=MODELO)
         # Cada chunk vira um vetor de 384 dimensões.
         self.vetores = normalizar(np.array(list(self.modelo.embed(chunks))))
 
     def embed(self, textos: list[str]) -> np.ndarray:
+        """
+        Transforma textos em vetores normalizados de 384 dimensões.
+
+        Returns:
+            Array de shape (len(textos), 384), com cada linha de
+            comprimento 1 (pronto para o cosseno via produto escalar).
+        """
         return normalizar(np.array(list(self.modelo.embed(textos))))
 
     def buscar(self, pergunta: str, top_k: int = 2) -> list[tuple[float, str]]:
+        """
+        Recupera os chunks semanticamente mais próximos da pergunta.
+
+        Mesma interface do IndiceTFIDF.buscar, mas o score aqui mede
+        proximidade de significado: sinônimos pontuam alto mesmo sem
+        nenhuma palavra em comum.
+
+        Returns:
+            Lista de (score, chunk), do mais ao menos relevante.
+        """
         vetor_pergunta = self.embed([pergunta])[0]
         # Similaridade de cosseno com todos os chunks de uma vez.
         scores = self.vetores @ vetor_pergunta
@@ -57,7 +83,23 @@ class IndiceEmbeddings:
 
 
 class RAGEmbeddings:
+    """
+    RAG com busca semântica (embeddings) e resposta extrativa.
+
+    É a evolução do RAGSimples: só muda a indexação/busca. A geração
+    continua simulada; quem troca isso por um LLM real é o
+    RAGCompleto, em rag_llm.py.
+    """
+
     def __init__(self, documentos: list[str], limiar: float = 0.25):
+        """
+        Args:
+            documentos: textos completos; são divididos em chunks e
+                indexados na construção do objeto.
+            limiar: score mínimo para um trecho contar como relevante.
+                Embeddings quase nunca dão 0, então o corte do TF-IDF
+                (score > 0) vira este limiar.
+        """
         chunks = [c for doc in documentos for c in dividir_em_chunks(doc)]
         self.indice = IndiceEmbeddings(chunks)
         # Abaixo deste score, consideramos que nada relevante foi achado.
@@ -66,6 +108,19 @@ class RAGEmbeddings:
 
     def perguntar(self, pergunta: str, top_k: int = 2,
                   mostrar_prompt: bool = False) -> str:
+        """
+        Responde usando só os documentos, com busca por significado.
+
+        Args:
+            pergunta: a pergunta, em linguagem natural (sinônimos ok!).
+            top_k: quantos trechos recuperar como contexto.
+            mostrar_prompt: se True, imprime o prompt que um LLM real
+                receberia.
+
+        Returns:
+            A frase semanticamente mais próxima da pergunta, ou um
+            aviso se nenhum trecho passar do limiar.
+        """
         resultados = self.indice.buscar(pergunta, top_k)
         trechos = [chunk for score, chunk in resultados if score >= self.limiar]
         if mostrar_prompt:

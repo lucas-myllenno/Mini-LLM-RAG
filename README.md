@@ -1,8 +1,9 @@
-# Do bigrama ao RAG
+# mini-llm-rag
 
 Um LLM e um RAG construídos do zero em Python, em etapas — da contagem
 de palavras a embeddings reais e um LLM local com Ollama. Projeto
-didático para entender como essas peças funcionam por dentro.
+didático para entender como essas peças funcionam por dentro: cada
+arquivo é curto, comentado e pode ser lido de cima a baixo.
 
 | Versão | O que entra | Arquivo |
 |---|---|---|
@@ -128,3 +129,42 @@ Dois cuidados de produção que já estão no código:
 - Mude `top_k` e observe como o contexto muda
 - Próximo passo natural: ler documentos reais (PDFs, textos seus) e
   trocar o array do NumPy por um banco vetorial (FAISS, Chroma, pgvector)
+
+## Saída real (v3, Ollama local com `llama3.2:3b`)
+
+```text
+P: Qual bicho de estimação é fiel ao dono e quanto tempo ele vive?
+R: O cachorro. Ele vive de 10 a 13 anos, dependendo da raça e dos cuidados.
+
+P: Quem criou o Python e em que ano?
+R: Guido van Rossum criou o Python e ele foi lançado em 1991. [1]
+
+P: Como faço um bolo de chocolate?
+R: Não encontrei nada relevante nos documentos.
+```
+
+E um tropeço instrutivo: perguntado *"quem inventou a linguagem de
+programação da cobra?"*, a busca recuperou o documento certo, mas o
+modelo de 3B não ligou "cobra" a "Python" e respondeu "não sabe".
+Lição clássica de RAG: **recuperação e geração falham de jeitos
+diferentes** — vale depurar as duas etapas separadamente (o parâmetro
+`mostrar_prompt=True` ajuda nisso).
+
+## Estrutura do repositório
+
+```text
+llm.py             v1 · mini LLM de bigramas (só biblioteca padrão)
+rag.py             v1 · RAG com TF-IDF e resposta extrativa
+rag_embeddings.py  v2 · busca semântica com embeddings reais
+rag_llm.py         v3 · geração com LLM via API ou Ollama local
+requirements.txt   dependências da v2 em diante (fastembed, numpy)
+.env.example       modelo de configuração da API (sem chave de verdade)
+CHANGELOG.md       o que mudou em cada versão
+```
+
+Para ver o código como ele era em cada etapa:
+
+```bash
+git checkout v1.0.0   # ou v2.0.0, v3.0.0
+git checkout main     # volta para a versão atual
+```

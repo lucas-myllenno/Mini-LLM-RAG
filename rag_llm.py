@@ -48,6 +48,23 @@ class ClienteLLM:
     def __init__(self, api_key: str | None = None,
                  base_url: str | None = None, modelo: str | None = None,
                  timeout: float | None = None):
+        """
+        Configura o cliente. Qualquer parâmetro omitido vem da variável
+        de ambiente correspondente (LLM_API_KEY, LLM_BASE_URL,
+        LLM_MODEL, LLM_TIMEOUT).
+
+        Args:
+            api_key: chave da API. Nunca escreva a chave no código;
+                prefira a variável de ambiente. Pode ser "" para um
+                servidor local sem autenticação (Ollama, LM Studio).
+            base_url: endereço base da API compatível com a OpenAI,
+                ex.: "https://api.openai.com/v1" ou
+                "http://localhost:11434/v1" (Ollama).
+            modelo: nome do modelo, ex.: "gpt-6-luna" ou "llama3.2:3b".
+            timeout: segundos de espera por resposta. O padrão é 300 s
+                para localhost (modelo local em CPU é lento) e 60 s
+                para APIs remotas.
+        """
         self.api_key = api_key if api_key is not None else os.environ.get("LLM_API_KEY")
         self.base_url = (base_url or os.environ.get(
             "LLM_BASE_URL", "https://api.openai.com/v1")).rstrip("/")
@@ -59,6 +76,24 @@ class ClienteLLM:
             "LLM_TIMEOUT", "300" if eh_local else "60"))
 
     def gerar(self, prompt: str) -> str:
+        """
+        Envia o prompt ao LLM e devolve o texto da resposta.
+
+        A instrução de sistema manda responder só com base no contexto
+        e citar as fontes — a principal defesa contra alucinação num RAG.
+
+        Args:
+            prompt: texto completo, já com contexto e pergunta
+                (veja montar_prompt em rag.py).
+
+        Returns:
+            O texto gerado pelo modelo, sem espaços nas pontas.
+
+        Raises:
+            RuntimeError: se a API responder com erro (chave, modelo ou
+                base_url errados) ou estiver inalcançável (ex.: Ollama
+                desligado).
+        """
         corpo = json.dumps({
             "model": self.modelo,
             "messages": [
@@ -105,11 +140,35 @@ class RAGCompleto(RAGEmbeddings):
 
     def __init__(self, documentos: list[str], cliente: ClienteLLM | None = None,
                  **kwargs):
+        """
+        Args:
+            documentos: textos completos a indexar.
+            cliente: cliente do LLM já configurado; se None, cria um
+                ClienteLLM a partir das variáveis de ambiente.
+            **kwargs: repassados ao RAGEmbeddings (ex.: limiar).
+        """
         super().__init__(documentos, **kwargs)
         self.cliente = cliente or ClienteLLM()
 
     def perguntar(self, pergunta: str, top_k: int = 3,
                   mostrar_prompt: bool = False) -> str:
+        """
+        Responde com um LLM de verdade, baseado nos documentos.
+
+        Pipeline: busca semântica -> monta o prompt com os trechos ->
+        LLM gera a resposta citando as fontes. Se nenhum trecho passar
+        do limiar, o LLM nem é chamado (economiza custo e evita
+        invenção sem base).
+
+        Args:
+            pergunta: a pergunta, em linguagem natural.
+            top_k: quantos trechos entram no contexto do prompt.
+            mostrar_prompt: se True, imprime o prompt enviado ao LLM.
+
+        Returns:
+            A resposta do modelo seguida das fontes utilizadas, ou um
+            aviso de que nada relevante foi encontrado.
+        """
         resultados = self.indice.buscar(pergunta, top_k)
         trechos = [chunk for score, chunk in resultados if score >= self.limiar]
 
