@@ -1,0 +1,4 @@
+# Só o rag_embeddings.py precisa destas dependências.
+# llm.py e rag.py usam apenas a biblioteca padrão.
+fastembed
+numpy

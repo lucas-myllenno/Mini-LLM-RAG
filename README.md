@@ -50,3 +50,27 @@ Como nosso MiniLLM é fraco demais para ler o contexto e responder, a
 etapa 4 aqui é simulada de forma extrativa (devolve a frase mais
 relevante). Rode `rag.py` e veja o prompt impresso no final: é exatamente
 o texto que seria enviado a um LLM de verdade.
+
+## Versão com embeddings reais (`rag_embeddings.py`)
+
+```bash
+pip install -r requirements.txt
+python3 rag_embeddings.py   # na 1ª vez baixa o modelo (~120 MB)
+```
+
+Só muda a indexação/busca: em vez de contar palavras (TF-IDF), um modelo
+neural multilíngue (`paraphrase-multilingual-MiniLM-L12-v2`, via
+`fastembed`) transforma cada chunk num vetor de **384 números** que
+captura o significado. A busca continua sendo similaridade de cosseno —
+agora um produto escalar do NumPy contra todos os vetores de uma vez
+(em produção, um banco vetorial como FAISS, Chroma ou pgvector faz isso
+em escala).
+
+O script roda as mesmas perguntas nos dois índices, lado a lado.
+Perguntas com sinônimos — *"qual bicho de estimação é fiel ao dono?"*
+para um documento que fala de *"cachorro"* e *"lealdade"* — dão score
+**0.00 no TF-IDF** (nenhuma palavra em comum) e **0.37 nos embeddings**.
+É essa a diferença prática: busca por significado, não por palavras.
+
+Detalhe: como embeddings quase nunca dão score exatamente 0, o corte de
+"nada relevante" vira um limiar (`limiar=0.25`) em vez de `score > 0`.
