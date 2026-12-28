@@ -1,9 +1,19 @@
 # Do bigrama ao RAG
 
-Um LLM e um RAG construídos do zero em Python, em etapas. Projeto
+Um LLM e um RAG construídos do zero em Python, em etapas — da contagem
+de palavras a embeddings reais e um LLM local com Ollama. Projeto
 didático para entender como essas peças funcionam por dentro.
 
-Comece por aqui — dois arquivos, sem nenhuma dependência:
+| Versão | O que entra | Arquivo |
+|---|---|---|
+| **v1** | Mini LLM de bigramas + RAG com TF-IDF (só biblioteca padrão) | `llm.py`, `rag.py` |
+| **v2** | Embeddings reais multilíngues (busca por significado) | `rag_embeddings.py` |
+| **v3** | Geração com LLM de verdade via API ou Ollama local | `rag_llm.py` |
+
+Histórico completo no [CHANGELOG](CHANGELOG.md); cada versão também é
+uma tag do Git (`v1.0.0`, `v2.0.0`, `v3.0.0`).
+
+Comece pela v1 — dois arquivos, sem nenhuma dependência:
 
 ```bash
 python3 llm.py   # o mini modelo de linguagem
@@ -74,3 +84,47 @@ para um documento que fala de *"cachorro"* e *"lealdade"* — dão score
 
 Detalhe: como embeddings quase nunca dão score exatamente 0, o corte de
 "nada relevante" vira um limiar (`limiar=0.25`) em vez de `score > 0`.
+
+## RAG completo, com LLM real (`rag_llm.py`)
+
+```bash
+export LLM_API_KEY="sua-chave"   # nunca coloque a chave no código
+python3 rag_llm.py
+```
+
+**Ou 100% local, com Ollama** (sem chave, sem custo, nada sai da máquina):
+
+```bash
+# 1. Instale o Ollama: https://ollama.com/download (Windows/Mac/Linux)
+# 2. Baixe um modelo pequeno que fala português (~2 GB):
+ollama pull llama3.2:3b
+# 3. Rode o RAG apontando para ele:
+python3 rag_llm.py --ollama            # ou --ollama qwen3:4b
+```
+
+Modelos locais pequenos são bem mais fracos que os de API — espere
+respostas mais simples e, em CPU, alguns segundos por pergunta. Para
+aprender e para documentos privados, é o caminho ideal.
+
+A geração extrativa sai de cena: o prompt `contexto + pergunta` vai para
+um LLM de verdade, que lê os trechos, junta informações e responde
+citando as fontes `[1]`, `[2]`. O cliente usa o formato
+**OpenAI-compatible** (`POST /chat/completions`, só com `urllib`), então
+o mesmo código funciona com OpenAI, Groq, OpenRouter, Gemini ou um
+modelo local via Ollama — mudam só `LLM_BASE_URL`, `LLM_MODEL` e
+`LLM_API_KEY` (exemplos no topo do arquivo e em `.env.example`).
+
+Dois cuidados de produção que já estão no código:
+
+- **Sem trecho relevante, sem chamada**: se a busca não passa do limiar,
+  respondemos "não encontrei" sem gastar API nem dar chance de o LLM inventar
+- **Instrução de sistema** mandando responder só com base no contexto e
+  citar as fontes — é a principal defesa contra alucinação num RAG
+
+## Para experimentar
+
+- Troque o corpus em `llm.py` por um texto seu e veja o que ele gera
+- Adicione documentos em `rag.py` (ex.: suas anotações) e faça perguntas
+- Mude `top_k` e observe como o contexto muda
+- Próximo passo natural: ler documentos reais (PDFs, textos seus) e
+  trocar o array do NumPy por um banco vetorial (FAISS, Chroma, pgvector)
